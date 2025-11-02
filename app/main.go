@@ -56,7 +56,6 @@ func stype(args []string) error {
 			path, err := getPathBin(arg)
 			if err != nil {
 				if os.IsNotExist(err) {
-					fmt.Println(err)
 					return fmt.Errorf("%s: not found", arg)
 				}
 				return err
