@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -43,19 +44,28 @@ func handleCommands(command string) error {
 }
 
 func stype(args []string) error {
-	for _, v := range args {
+	for _, arg := range args {
 		found := false
 		for _, d := range BUILTINS {
-			if d == v {
+			if d == arg {
 				found = true
 				break
 			}
 		}
 		if !found {
-			return fmt.Errorf("%s: not found", v)
+			path, err := getPathBin(arg)
+			if err != nil {
+				if os.IsNotExist(err) {
+					fmt.Println(err)
+					return fmt.Errorf("%s: not found", arg)
+				}
+				return err
+			}
+			fmt.Fprintf(os.Stdin, "%s is %s\n", arg, path)
+			return nil
 		}
 
-		fmt.Fprintf(os.Stdin, "%s is a shell builtin\n", v)
+		fmt.Fprintf(os.Stdin, "%s is a shell builtin\n", arg)
 		return nil
 	}
 	return nil
@@ -83,4 +93,25 @@ func exit(args []string) error {
 	os.Exit(1)
 
 	return nil
+}
+
+func getPathBin(cmd string) (string, error) {
+	dirs := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
+
+	for _, dir := range dirs {
+		p := filepath.Join(dir, cmd)
+		info, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+
+		mode := info.Mode()
+		// can execute
+		if mode.IsRegular() && mode&0111 != 0 {
+			// File exists and is executable
+			return p, nil
+		}
+	}
+
+	return "", os.ErrNotExist
 }
