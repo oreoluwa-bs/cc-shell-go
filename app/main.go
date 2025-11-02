@@ -29,6 +29,11 @@ func handleCommands(command string) error {
 	args := spl[1:]
 
 	switch cmd {
+	case "echo":
+		str := strings.Join(args, " ")
+		fmt.Fprint(os.Stdout, str+"\n")
+		return nil
+
 	case "exit":
 		codestr := args[0]
 		code, err := strconv.Atoi(codestr)
