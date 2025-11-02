@@ -49,7 +49,7 @@ func handleCommands(command string) error {
 		var procAttr os.ProcAttr
 		procAttr.Files = []*os.File{os.Stdin, os.Stdout, os.Stderr}
 
-		proc, err := os.StartProcess(path, append([]string{path}, args...), &procAttr)
+		proc, err := os.StartProcess(path, spl, &procAttr)
 		if err != nil {
 			return err
 		}
