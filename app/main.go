@@ -23,29 +23,64 @@ func main() {
 	}
 }
 
+var BUILTINS = []string{"echo", "exit", "type"}
+var CMDs = map[string]func(input []string) error{
+	"echo": echo,
+	"exit": exit,
+	"type": stype,
+}
+
 func handleCommands(command string) error {
 	spl := strings.Split(strings.TrimSpace(command), " ")
 	cmd := spl[0]
 	args := spl[1:]
 
-	switch cmd {
-	case "echo":
-		str := strings.Join(args, " ")
-		fmt.Fprint(os.Stdout, str+"\n")
-		return nil
+	fn, ok := CMDs[cmd]
+	if !ok {
+		return fmt.Errorf("%s: command not found", cmd)
+	}
+	return fn(args)
+}
 
-	case "exit":
-		codestr := args[0]
-		code, err := strconv.Atoi(codestr)
-		if err != nil {
-			os.Exit(1)
+func stype(args []string) error {
+	for _, v := range args {
+		found := false
+		for _, d := range BUILTINS {
+			if d == v {
+				found = true
+				break
+			}
 		}
-		if code == 0 {
-			os.Exit(code)
+		if !found {
+			return fmt.Errorf("%s: command not found", v)
 		}
-		os.Exit(1)
+
+		fmt.Fprintf(os.Stdin, "%s is a shell builtin\n", v)
 		return nil
 	}
+	return nil
+}
 
-	return fmt.Errorf("%s: command not found", cmd)
+func echo(args []string) error {
+	str := strings.Join(args, " ")
+	fmt.Fprint(os.Stdout, str+"\n")
+	return nil
+}
+
+func exit(args []string) error {
+	if len(args) == 0 {
+		os.Exit(0)
+		return nil
+	}
+	codestr := args[0]
+	code, err := strconv.Atoi(codestr)
+	if err != nil {
+		os.Exit(1)
+	}
+	if code == 0 {
+		os.Exit(code)
+	}
+	os.Exit(1)
+
+	return nil
 }
