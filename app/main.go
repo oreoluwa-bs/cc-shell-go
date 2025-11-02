@@ -38,8 +38,25 @@ func handleCommands(command string) error {
 
 	fn, ok := CMDs[cmd]
 	if !ok {
-		return fmt.Errorf("%s: command not found", cmd)
+		path, err := getExecutablePath(cmd)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return fmt.Errorf("%s: command not found", cmd)
+			}
+			return err
+		}
+
+		var procAttr os.ProcAttr
+		procAttr.Files = []*os.File{os.Stdin, os.Stdout, os.Stderr}
+
+		proc, err := os.StartProcess(path, append([]string{path}, args...), &procAttr)
+		if err != nil {
+			return err
+		}
+		_, err = proc.Wait()
+		return err
 	}
+
 	return fn(args)
 }
 
@@ -53,7 +70,7 @@ func stype(args []string) error {
 			}
 		}
 		if !found {
-			path, err := getPathBin(arg)
+			path, err := getExecutablePath(arg)
 			if err != nil {
 				if os.IsNotExist(err) {
 					return fmt.Errorf("%s: not found", arg)
@@ -94,7 +111,7 @@ func exit(args []string) error {
 	return nil
 }
 
-func getPathBin(cmd string) (string, error) {
+func getExecutablePath(cmd string) (string, error) {
 	dirs := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
 
 	for _, dir := range dirs {
