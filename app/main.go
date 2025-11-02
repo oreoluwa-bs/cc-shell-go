@@ -52,7 +52,7 @@ func stype(args []string) error {
 			}
 		}
 		if !found {
-			return fmt.Errorf("%s: command not found", v)
+			return fmt.Errorf("%s: not found", v)
 		}
 
 		fmt.Fprintf(os.Stdin, "%s is a shell builtin\n", v)
