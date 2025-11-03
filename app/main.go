@@ -178,10 +178,10 @@ func parseInput(input string) ([]string, error) {
 			buf.WriteRune(chr)
 			escaped = false
 		case chr == '\\':
-			if inQuote == 0 {
-				escaped = true
+			if inQuote == '\'' {
+				buf.WriteRune('\\')
 			} else {
-				buf.WriteRune(chr)
+				escaped = true
 			}
 		case chr == '"' || chr == '\'':
 			if inQuote == 0 {
@@ -199,6 +199,10 @@ func parseInput(input string) ([]string, error) {
 		default:
 			buf.WriteRune(chr)
 		}
+	}
+
+	if escaped {
+		buf.WriteRune('\\')
 	}
 
 	if buf.Len() > 0 {
