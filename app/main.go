@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/codecrafters-io/shell-starter-go/app/shlex"
 )
 
 func main() {
@@ -166,68 +168,5 @@ func getExecutablePath(cmd string) (string, error) {
 }
 
 func parseInput(input string) ([]string, error) {
-	var args []string
-	var buf strings.Builder
-	inQuote := rune(0)
-	escaped := false
-
-	for _, chr := range strings.TrimSpace(input) {
-
-		switch {
-		case escaped:
-			buf.WriteRune(chr)
-			escaped = false
-		case chr == '\\':
-			if inQuote == '\'' {
-				buf.WriteRune('\\')
-			} else {
-				escaped = true
-			}
-		case chr == '"':
-			switch inQuote {
-			case 0:
-				inQuote = '"'
-			case '"':
-				inQuote = 0
-			default:
-				buf.WriteRune(chr) // literal inside single quotes
-			}
-		case chr == '\'':
-			switch inQuote {
-			case 0:
-				inQuote = '\''
-			case '\'':
-				inQuote = 0
-			case '"':
-				buf.WriteRune(chr) // literal inside double quotes
-			}
-
-		case (chr == ' ' || chr == '\t') && inQuote == 0:
-			if buf.Len() > 0 {
-				args = append(args, buf.String())
-				buf.Reset()
-			}
-		default:
-			buf.WriteRune(chr)
-		}
-	}
-
-	if escaped {
-		buf.WriteRune('\\')
-	}
-
-	if buf.Len() > 0 {
-		args = append(args, buf.String())
-	}
-
-	if inQuote != 0 {
-		fmt.Fprint(os.Stdout, "qoute> ")
-		rest, err := bufio.NewReader(os.Stdin).ReadString('\'')
-		if err != nil {
-			return []string{}, fmt.Errorf("Error reading input (unclosed quote): %v", err)
-		}
-		return parseInput(input + rest)
-	}
-
-	return args, nil
+	return shlex.Split(input)
 }
