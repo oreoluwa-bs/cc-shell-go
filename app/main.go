@@ -18,6 +18,10 @@ func main() {
 			break
 		}
 
+		command = strings.TrimSpace(command)
+		if command == "" {
+			continue
+		}
 		if err = handleCommands(command); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
