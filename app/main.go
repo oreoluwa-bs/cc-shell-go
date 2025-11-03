@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/codecrafters-io/shell-starter-go/app/shlex"
 )
 
 func main() {
@@ -170,5 +168,40 @@ func getExecutablePath(cmd string) (string, error) {
 }
 
 func parseInput(input string) ([]string, error) {
-	return shlex.Split(input)
+	var result []string
+	var current string
+	inSingleQuotes, inDoubleQuotes, escaped := false, false, false
+	for i := 0; i < len(input); i++ {
+		var curChar = input[i]
+		if escaped && inDoubleQuotes {
+			if curChar == '$' || curChar == '"' || curChar == '\\' {
+				current += string(curChar)
+			} else {
+				current += "\\"
+				current += string(curChar)
+			}
+			escaped = false
+		} else if escaped {
+			escaped = false
+			current += string(curChar)
+		} else if curChar == '\'' && !inDoubleQuotes {
+			inSingleQuotes = !inSingleQuotes
+		} else if curChar == '"' && !inSingleQuotes {
+			inDoubleQuotes = !inDoubleQuotes
+		} else if curChar == '\\' && !inSingleQuotes {
+			escaped = true
+		} else if curChar == ' ' && !inSingleQuotes && !inDoubleQuotes {
+			if current != "" {
+				result = append(result, current)
+				current = ""
+			}
+		} else {
+			current += string(curChar)
+		}
+	}
+	if current != "" {
+		result = append(result, current)
+	}
+
+	return result, nil
 }
