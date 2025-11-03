@@ -7,8 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/codecrafters-io/shell-starter-go/app/shlex"
+	"unicode"
 )
 
 func main() {
@@ -42,6 +41,8 @@ func handleCommands(command string) error {
 	}
 	cmd := spl[0]
 	args := spl[1:]
+
+	fmt.Println(strings.Join(spl, ","))
 
 	fn, ok := CMDs[cmd]
 	if !ok {
@@ -168,5 +169,50 @@ func getExecutablePath(cmd string) (string, error) {
 }
 
 func parseInput(input string) ([]string, error) {
-	return shlex.Split(input)
+	var args []string
+	var buf strings.Builder
+	inSingle, inDouble, escaped := false, false, false
+
+	for _, r := range input {
+		switch {
+		case escaped:
+			buf.WriteRune(r)
+			escaped = false
+
+		case r == '\\':
+			if inSingle {
+				// backslash is literal inside single quotes
+				buf.WriteRune('\\')
+			} else {
+				escaped = true
+			}
+
+		case r == '\'' && !inDouble:
+			inSingle = !inSingle // toggle single-quote context
+
+		case r == '"' && !inSingle:
+			inDouble = !inDouble // toggle double-quote context
+
+		case unicode.IsSpace(r) && !inSingle && !inDouble:
+			if buf.Len() > 0 {
+				args = append(args, buf.String())
+				buf.Reset()
+			}
+
+		default:
+			buf.WriteRune(r)
+		}
+	}
+
+	if escaped {
+		buf.WriteRune('\\')
+	}
+	if buf.Len() > 0 {
+		args = append(args, buf.String())
+	}
+
+	if inSingle || inDouble {
+		return nil, fmt.Errorf("unclosed quote in input")
+	}
+	return args, nil
 }
