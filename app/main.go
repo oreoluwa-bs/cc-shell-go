@@ -124,9 +124,19 @@ func pwd(_ []string) error {
 }
 
 func cd(args []string) error {
-	err := os.Chdir(args[0])
+	pth := args[0]
+
+	if strings.HasPrefix(pth, "~") {
+		homedir, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		pth = strings.Replace(pth, "~", homedir, 1)
+	}
+
+	err := os.Chdir(pth)
 	if err != nil {
-		return fmt.Errorf("cd: %s: No such file or directory", args[0])
+		return fmt.Errorf("cd: %s: No such file or directory", pth)
 	}
 	return err
 }
