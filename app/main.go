@@ -168,7 +168,7 @@ func getExecutablePath(cmd string) (string, error) {
 func parseInput(input string) ([]string, error) {
 	var args []string
 	var buf strings.Builder
-	inQuote := false
+	inQuote := rune(0)
 	escaped := false
 
 	for _, chr := range strings.TrimSpace(input) {
@@ -180,14 +180,14 @@ func parseInput(input string) ([]string, error) {
 		case chr == '\\':
 			escaped = true
 		case chr == '"' || chr == '\'':
-			if inQuote == false {
-				inQuote = true
-			} else if inQuote == true {
-				inQuote = false
+			if inQuote == 0 {
+				inQuote = chr
+			} else if inQuote == chr {
+				inQuote = 0
 			} else {
 				buf.WriteRune(chr)
 			}
-		case chr == ' ' && !inQuote:
+		case chr == ' ' && inQuote == 0:
 			if buf.Len() > 0 {
 				args = append(args, buf.String())
 				buf.Reset()
@@ -201,7 +201,7 @@ func parseInput(input string) ([]string, error) {
 		args = append(args, buf.String())
 	}
 
-	if inQuote {
+	if inQuote != 0 {
 		fmt.Fprint(os.Stdout, "qoute> ")
 		rest, err := bufio.NewReader(os.Stdin).ReadString('\'')
 		if err != nil {
