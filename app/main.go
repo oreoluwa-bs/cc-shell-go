@@ -24,12 +24,13 @@ func main() {
 	}
 }
 
-var BUILTINS = []string{"echo", "exit", "type", "pwd"}
+var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
 var CMDs = map[string]func(input []string) error{
 	"echo": echo,
 	"exit": exit,
 	"type": stype,
 	"pwd":  pwd,
+	"cd":   cd,
 }
 
 func handleCommands(command string) error {
@@ -120,6 +121,14 @@ func pwd(_ []string) error {
 
 	fmt.Fprintf(os.Stdin, dir+"\n")
 	return nil
+}
+
+func cd(args []string) error {
+	err := os.Chdir(args[0])
+	if err != nil {
+		return fmt.Errorf("cd: %s: No such file or directory", args[0])
+	}
+	return err
 }
 
 func getExecutablePath(cmd string) (string, error) {
