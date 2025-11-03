@@ -24,11 +24,12 @@ func main() {
 	}
 }
 
-var BUILTINS = []string{"echo", "exit", "type"}
+var BUILTINS = []string{"echo", "exit", "type", "pwd"}
 var CMDs = map[string]func(input []string) error{
 	"echo": echo,
 	"exit": exit,
 	"type": stype,
+	"pwd":  pwd,
 }
 
 func handleCommands(command string) error {
@@ -108,6 +109,16 @@ func exit(args []string) error {
 	}
 	os.Exit(1)
 
+	return nil
+}
+
+func pwd(_ []string) error {
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintf(os.Stdin, dir+"\n")
 	return nil
 }
 
