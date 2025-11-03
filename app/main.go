@@ -184,19 +184,21 @@ func parseInput(input string) ([]string, error) {
 				escaped = true
 			}
 		case chr == '"':
-			if inQuote == 0 {
-				inQuote = chr
-			} else if inQuote == '"' {
+			switch inQuote {
+			case 0:
+				inQuote = '"'
+			case '"':
 				inQuote = 0
-			} else {
+			default:
 				buf.WriteRune(chr) // literal inside single quotes
 			}
 		case chr == '\'':
-			if inQuote == 0 {
-				inQuote = chr
-			} else if inQuote == '\'' {
+			switch inQuote {
+			case 0:
+				inQuote = '\''
+			case '\'':
 				inQuote = 0
-			} else if inQuote == '"' {
+			case '"':
 				buf.WriteRune(chr) // literal inside double quotes
 			}
 
