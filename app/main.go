@@ -34,13 +34,8 @@ var CMDs = map[string]func(input []string) error{
 }
 
 func handleCommands(command string) error {
-	spl, err := parseInput(command)
-	if err != nil {
-		return err
-	}
-	cmd := spl[0]
-	args := spl[1:]
-
+	spl := parseInput(command)
+	cmd, args := spl[0], spl[1:]
 	// fmt.Println(strings.Join(spl, ","))
 
 	fn, ok := CMDs[cmd]
@@ -167,7 +162,7 @@ func getExecutablePath(cmd string) (string, error) {
 	return "", os.ErrNotExist
 }
 
-func parseInput(input string) ([]string, error) {
+func parseInput(input string) []string {
 	var result []string
 	var current string
 	inSingleQuotes, inDoubleQuotes, escaped := false, false, false
@@ -203,5 +198,5 @@ func parseInput(input string) ([]string, error) {
 		result = append(result, current)
 	}
 
-	return result, nil
+	return result
 }
