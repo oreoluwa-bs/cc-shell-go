@@ -34,7 +34,10 @@ var CMDs = map[string]func(input []string) error{
 }
 
 func handleCommands(command string) error {
-	spl := strings.Split(strings.TrimSpace(command), " ")
+	spl, err := parseInput(command)
+	if err != nil {
+		return err
+	}
 	cmd := spl[0]
 	args := spl[1:]
 
@@ -160,4 +163,52 @@ func getExecutablePath(cmd string) (string, error) {
 	}
 
 	return "", os.ErrNotExist
+}
+
+func parseInput(input string) ([]string, error) {
+	var args []string
+	var buf strings.Builder
+	inQuote := false
+	escaped := false
+
+	for _, chr := range strings.TrimSpace(input) {
+
+		switch {
+		case escaped:
+			buf.WriteRune(chr)
+			escaped = false
+		case chr == '\\':
+			escaped = true
+		case chr == '"' || chr == '\'':
+			if inQuote == false {
+				inQuote = true
+			} else if inQuote == true {
+				inQuote = false
+			} else {
+				buf.WriteRune(chr)
+			}
+		case chr == ' ' && !inQuote:
+			if buf.Len() > 0 {
+				args = append(args, buf.String())
+				buf.Reset()
+			}
+		default:
+			buf.WriteRune(chr)
+		}
+	}
+
+	if buf.Len() > 0 {
+		args = append(args, buf.String())
+	}
+
+	if inQuote {
+		fmt.Fprint(os.Stdout, "qoute> ")
+		rest, err := bufio.NewReader(os.Stdin).ReadString('\'')
+		if err != nil {
+			return []string{}, fmt.Errorf("Error reading input (unclosed quote): %v", err)
+		}
+		return parseInput(input + rest)
+	}
+
+	return args, nil
 }
