@@ -166,15 +166,15 @@ func cd(w, werr io.Writer, args []string) {
 	if strings.HasPrefix(pth, "~") {
 		homedir, err := os.UserHomeDir()
 		if err != nil {
-			fmt.Fprintf(werr, err.Error())
-
+			fmt.Fprintf(werr, err.Error()+"\n")
+			return
 		}
 		pth = strings.Replace(pth, "~", homedir, 1)
 	}
 
 	err := os.Chdir(pth)
 	if err != nil {
-		fmt.Fprintf(werr, "cd: %s: No such file or directory", pth)
+		fmt.Fprintf(werr, "cd: %s: No such file or directory\n", pth)
 		return
 	}
 }
