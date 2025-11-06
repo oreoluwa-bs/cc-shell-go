@@ -57,6 +57,9 @@ func handleCommands(command string) error {
 			return err
 		}
 		output = out
+		if file, ok := output.(*os.File); ok {
+			defer file.Close()
+		}
 	}
 
 	fn, ok := CMDs[cmd]
