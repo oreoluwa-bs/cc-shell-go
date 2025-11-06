@@ -65,9 +65,9 @@ func handleCommands(command string) error {
 			return err
 		}
 		if file, ok := w.(*os.File); ok {
-			if r.Operator == ">" || r.Operator == ">>" || r.Operator == "1>" {
+			if r.Operator == ">" || r.Operator == ">>" || r.Operator == "1>" || r.Operator == "1>>" {
 				writeOut = w
-			} else if r.Operator == "2>" {
+			} else if r.Operator == "2>" || r.Operator == "2>>" {
 				writeErr = w
 			}
 			defer file.Close()
@@ -246,7 +246,7 @@ type Redirection struct {
 }
 
 func getRedirections(toks []string) []Redirection {
-	redirectionToks := []string{">>", ">", "1>", "2>"}
+	redirectionToks := []string{">>", ">", "1>", "1>>", "2>", "2>>"}
 	var redirections []Redirection
 
 	for _, v := range redirectionToks {
@@ -264,7 +264,7 @@ func getRedirections(toks []string) []Redirection {
 func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
 	var output io.Writer
 
-	if tok == ">>" || tok == "2>>" {
+	if tok == ">>" || tok == "1>>" || tok == "2>>" {
 		ro, err := os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			return nil, err
