@@ -3,8 +3,10 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -29,7 +31,7 @@ func main() {
 }
 
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
-var CMDs = map[string]func(input []string) error{
+var CMDs = map[string]func(out io.Writer, input []string) error{
 	"echo": echo,
 	"exit": exit,
 	"type": stype,
@@ -42,6 +44,21 @@ func handleCommands(command string) error {
 	cmd, args := spl[0], spl[1:]
 	// fmt.Println(strings.Join(spl, ","))
 
+	var output io.Writer = os.Stdout
+
+	rdrIndex := getRedirectionIndex(spl)
+
+	if rdrIndex != -1 {
+		targetFile := spl[rdrIndex+1]
+		args = spl[1:rdrIndex]
+
+		out, err := getRedirectOut(spl[rdrIndex], targetFile)
+		if err != nil {
+			return err
+		}
+		output = out
+	}
+
 	fn, ok := CMDs[cmd]
 	if !ok {
 		path, err := getExecutablePath(cmd)
@@ -53,9 +70,11 @@ func handleCommands(command string) error {
 		}
 
 		var procAttr os.ProcAttr
-		procAttr.Files = []*os.File{os.Stdin, os.Stdout, os.Stderr}
+		procAttr.Files = []*os.File{os.Stdin, output.(*os.File), os.Stderr}
 
-		proc, err := os.StartProcess(path, spl, &procAttr)
+		a := []string{cmd}
+		a = append(a, args...)
+		proc, err := os.StartProcess(path, a, &procAttr)
 		if err != nil {
 			return err
 		}
@@ -63,10 +82,10 @@ func handleCommands(command string) error {
 		return err
 	}
 
-	return fn(args)
+	return fn(output, args)
 }
 
-func stype(args []string) error {
+func stype(w io.Writer, args []string) error {
 	for _, arg := range args {
 		found := false
 		for _, d := range BUILTINS {
@@ -83,23 +102,23 @@ func stype(args []string) error {
 				}
 				return err
 			}
-			fmt.Fprintf(os.Stdin, "%s is %s\n", arg, path)
+			fmt.Fprintf(w, "%s is %s\n", arg, path)
 			return nil
 		}
 
-		fmt.Fprintf(os.Stdin, "%s is a shell builtin\n", arg)
+		fmt.Fprintf(w, "%s is a shell builtin\n", arg)
 		return nil
 	}
 	return nil
 }
 
-func echo(args []string) error {
+func echo(w io.Writer, args []string) error {
 	str := strings.Join(args, " ")
-	fmt.Fprint(os.Stdout, str+"\n")
+	fmt.Fprint(w, str+"\n")
 	return nil
 }
 
-func exit(args []string) error {
+func exit(w io.Writer, args []string) error {
 	if len(args) == 0 {
 		os.Exit(0)
 		return nil
@@ -117,17 +136,17 @@ func exit(args []string) error {
 	return nil
 }
 
-func pwd(_ []string) error {
+func pwd(w io.Writer, _ []string) error {
 	dir, err := os.Getwd()
 	if err != nil {
 		return err
 	}
 
-	fmt.Fprintf(os.Stdin, dir+"\n")
+	fmt.Fprintf(w, dir+"\n")
 	return nil
 }
 
-func cd(args []string) error {
+func cd(w io.Writer, args []string) error {
 	pth := args[0]
 
 	if strings.HasPrefix(pth, "~") {
@@ -203,4 +222,36 @@ func parseInput(input string) []string {
 	}
 
 	return result
+}
+
+func getRedirectionIndex(toks []string) int {
+	redirectionToks := []string{">>", ">", "1>"}
+
+	for _, v := range redirectionToks {
+		if found := slices.Index(toks, v); found != -1 {
+			return found
+		}
+	}
+
+	return -1
+}
+
+func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
+	var output io.Writer
+
+	if tok == ">>" {
+		ro, err := os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			return nil, err
+		}
+		output = ro
+	} else if tok == ">" || tok == "1>" {
+		ro, err := os.Create(targetFile)
+		if err != nil {
+			return nil, err
+		}
+		output = ro
+	}
+
+	return output, nil
 }
