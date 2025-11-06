@@ -31,7 +31,7 @@ func main() {
 }
 
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
-var CMDs = map[string]func(out io.Writer, input []string) error{
+var CMDs = map[string]func(out, err io.Writer, input []string){
 	"echo": echo,
 	"exit": exit,
 	"type": stype,
@@ -41,23 +41,35 @@ var CMDs = map[string]func(out io.Writer, input []string) error{
 
 func handleCommands(command string) error {
 	spl := parseInput(command)
-	cmd, args := spl[0], spl[1:]
+	cmd := spl[0]
 	// fmt.Println(strings.Join(spl, ","))
+	writeOut := io.Writer(os.Stdout)
+	writeErr := io.Writer(os.Stderr)
 
-	var output io.Writer = os.Stdout
+	redirections := getRedirections(spl)
 
-	rdrIndex := getRedirectionIndex(spl)
+	argsEnd := len(spl)
 
-	if rdrIndex != -1 {
-		targetFile := spl[rdrIndex+1]
-		args = spl[1:rdrIndex]
+	for _, r := range redirections {
+		if r.Index < argsEnd {
+			argsEnd = r.Index
+		}
+	}
+	args := spl[1:argsEnd]
 
-		out, err := getRedirectOut(spl[rdrIndex], targetFile)
+	for _, r := range redirections {
+		targetFile := spl[r.Index+1]
+		args = spl[1:r.Index]
+		w, err := getRedirectOut(r.Operator, targetFile)
 		if err != nil {
 			return err
 		}
-		output = out
-		if file, ok := output.(*os.File); ok {
+		if file, ok := w.(*os.File); ok {
+			if r.Operator == ">" || r.Operator == ">>" || r.Operator == "1>" {
+				writeOut = w
+			} else if r.Operator == "2>" {
+				writeErr = w
+			}
 			defer file.Close()
 		}
 	}
@@ -73,7 +85,8 @@ func handleCommands(command string) error {
 		}
 
 		var procAttr os.ProcAttr
-		procAttr.Files = []*os.File{os.Stdin, output.(*os.File), os.Stderr}
+		procAttr.Files = []*os.File{os.Stdin,
+			writeOut.(*os.File), writeErr.(*os.File)}
 
 		a := []string{cmd}
 		a = append(a, args...)
@@ -85,10 +98,11 @@ func handleCommands(command string) error {
 		return err
 	}
 
-	return fn(output, args)
+	fn(writeOut, writeErr, args)
+	return nil
 }
 
-func stype(w io.Writer, args []string) error {
+func stype(w, werr io.Writer, args []string) {
 	for _, arg := range args {
 		found := false
 		for _, d := range BUILTINS {
@@ -101,30 +115,29 @@ func stype(w io.Writer, args []string) error {
 			path, err := getExecutablePath(arg)
 			if err != nil {
 				if os.IsNotExist(err) {
-					return fmt.Errorf("%s: not found", arg)
+					fmt.Fprintf(werr, "%s: not found", arg)
+					return
 				}
-				return err
+				fmt.Fprintf(werr, "%s: not found", arg)
 			}
 			fmt.Fprintf(w, "%s is %s\n", arg, path)
-			return nil
+			return
 		}
 
 		fmt.Fprintf(w, "%s is a shell builtin\n", arg)
-		return nil
+		return
 	}
-	return nil
 }
 
-func echo(w io.Writer, args []string) error {
+func echo(w, werr io.Writer, args []string) {
 	str := strings.Join(args, " ")
 	fmt.Fprint(w, str+"\n")
-	return nil
 }
 
-func exit(w io.Writer, args []string) error {
+func exit(w, werr io.Writer, args []string) {
 	if len(args) == 0 {
 		os.Exit(0)
-		return nil
+		return
 	}
 	codestr := args[0]
 	code, err := strconv.Atoi(codestr)
@@ -135,36 +148,35 @@ func exit(w io.Writer, args []string) error {
 		os.Exit(code)
 	}
 	os.Exit(1)
-
-	return nil
 }
 
-func pwd(w io.Writer, _ []string) error {
+func pwd(w, werr io.Writer, _ []string) {
 	dir, err := os.Getwd()
 	if err != nil {
-		return err
+		fmt.Fprintf(werr, "pwd: %v\n", err)
+		return
 	}
 
 	fmt.Fprintf(w, dir+"\n")
-	return nil
 }
 
-func cd(w io.Writer, args []string) error {
+func cd(w, werr io.Writer, args []string) {
 	pth := args[0]
 
 	if strings.HasPrefix(pth, "~") {
 		homedir, err := os.UserHomeDir()
 		if err != nil {
-			return err
+			fmt.Fprintf(werr, err.Error())
+
 		}
 		pth = strings.Replace(pth, "~", homedir, 1)
 	}
 
 	err := os.Chdir(pth)
 	if err != nil {
-		return fmt.Errorf("cd: %s: No such file or directory", pth)
+		fmt.Fprintf(werr, "cd: %s: No such file or directory", pth)
+		return
 	}
-	return err
 }
 
 func getExecutablePath(cmd string) (string, error) {
@@ -227,28 +239,37 @@ func parseInput(input string) []string {
 	return result
 }
 
-func getRedirectionIndex(toks []string) int {
-	redirectionToks := []string{">>", ">", "1>"}
+type Redirection struct {
+	Index    int
+	Operator string
+}
+
+func getRedirections(toks []string) []Redirection {
+	redirectionToks := []string{">>", ">", "1>", "2>"}
+	var redirections []Redirection
 
 	for _, v := range redirectionToks {
 		if found := slices.Index(toks, v); found != -1 {
-			return found
+			redirections = append(redirections, Redirection{
+				Index:    found,
+				Operator: v,
+			})
 		}
 	}
 
-	return -1
+	return redirections
 }
 
 func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
 	var output io.Writer
 
-	if tok == ">>" {
+	if tok == ">>" || tok == "2>>" {
 		ro, err := os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			return nil, err
 		}
 		output = ro
-	} else if tok == ">" || tok == "1>" {
+	} else if tok == ">" || tok == "1>" || tok == "2>" {
 		ro, err := os.Create(targetFile)
 		if err != nil {
 			return nil, err
