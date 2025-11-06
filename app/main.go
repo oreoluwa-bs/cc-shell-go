@@ -115,10 +115,11 @@ func stype(w, werr io.Writer, args []string) {
 			path, err := getExecutablePath(arg)
 			if err != nil {
 				if os.IsNotExist(err) {
-					fmt.Fprintf(werr, "%s: not found", arg)
+					fmt.Fprintf(werr, "%s: not found\n", arg)
 					return
 				}
-				fmt.Fprintf(werr, "%s: not found", arg)
+				fmt.Fprintf(werr, "%s: not found\n", arg)
+				return
 			}
 			fmt.Fprintf(w, "%s is %s\n", arg, path)
 			return
