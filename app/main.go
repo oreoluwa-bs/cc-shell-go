@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -9,26 +8,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/chzyer/readline"
 )
-
-func main() {
-	for {
-		fmt.Fprint(os.Stdout, "$ ")
-		command, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error reading input:", err)
-			break
-		}
-
-		command = strings.TrimSpace(command)
-		if command == "" {
-			continue
-		}
-		if err = handleCommands(command); err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-		}
-	}
-}
 
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
@@ -37,6 +19,70 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"type": stype,
 	"pwd":  pwd,
 	"cd":   cd,
+}
+
+var completer = readline.NewPrefixCompleter(
+	readline.PcItem("echo"),
+	readline.PcItem("exit"),
+	readline.PcItem("type"),
+	readline.PcItem("pwd"),
+	readline.PcItem("cd"),
+	// readline.PcItemDynamic(listFiles("./")),
+)
+
+func listFiles(path string) func(string) []string {
+	return func(line string) []string {
+		names := make([]string, 0)
+		files, _ := os.ReadDir(path)
+		for _, f := range files {
+			names = append(names, f.Name())
+		}
+		return names
+	}
+}
+
+func main() {
+	rl, err := readline.NewEx(
+		&readline.Config{
+			Prompt:          "$ ",
+			AutoComplete:    completer,
+			InterruptPrompt: "^C",
+			EOFPrompt:       "exit",
+		},
+	)
+	if err != nil {
+		panic(err)
+	}
+	defer rl.Close()
+	rl.CaptureExitSignal()
+
+	for {
+		line, err := rl.Readline()
+		if err == readline.ErrInterrupt {
+			if len(line) == 0 {
+				break
+			} else {
+				continue
+			}
+		} else if err == io.EOF {
+			break
+		}
+
+		// fmt.Fprint(os.Stdout, "$ ")
+		// command, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		// if err != nil {
+		// 	fmt.Fprintln(os.Stderr, "Error reading input:", err)
+		// 	break
+		// }
+
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if err = handleCommands(line); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+		}
+	}
 }
 
 func handleCommands(command string) error {
