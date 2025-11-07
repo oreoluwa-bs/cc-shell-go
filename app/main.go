@@ -50,13 +50,15 @@ func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) 
 		if key == readline.CharTab {
 			consecutiveTabs++
 			cands, _ := completer.Do(line, pos)
-			if len(cands) == 0 {
-				fmt.Print("\x07") // Manually print the bell sound
-			}
 			if consecutiveTabs == 1 {
-				fmt.Print("\a") // Ring the bell on first TAB
+				if len(cands) == 0 {
+					fmt.Print("\x07")
+				} else {
+					fmt.Print("\a")
+				}
+				ok = true // Suppress completion on first TAB
 			} else if consecutiveTabs == 2 {
-				fmt.Print("\n$ " + string(line))
+				ok = false // Allow completion on second TAB
 				consecutiveTabs = 0
 			}
 		} else {
