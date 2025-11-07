@@ -295,7 +295,7 @@ func getAllExecutables() []string {
 			}
 		}
 	}
-
+	slices.Sort(names)
 	return names
 
 }
