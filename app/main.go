@@ -43,7 +43,7 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
-func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 
 	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 		ok = false
@@ -55,7 +55,7 @@ func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) 
 					fmt.Print("\a")
 					ok = true
 				} else if consecutiveTabs == 2 {
-					fmt.Print("$ " + string(line))
+					rl.Write([]byte("$ " + string(line)))
 					consecutiveTabs = 0
 					ok = true
 				}
