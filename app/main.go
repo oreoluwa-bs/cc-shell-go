@@ -29,7 +29,7 @@ var completer = readline.NewPrefixCompleter(
 	readline.PcItem("type"),
 	readline.PcItem("pwd"),
 	readline.PcItem("cd"),
-	// readline.PcItemDynamic(listExecutables),
+	readline.PcItemDynamic(listExecutables),
 )
 
 func listFiles(path string) func(string) []string {
@@ -49,29 +49,17 @@ func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune)
 		ok = false
 		if key == readline.CharTab {
 			cands, _ := completer.Do(line, pos)
-			exeMatches := listExecutables(string(line))
-			exeMatchesRunes := make([][]rune, len(exeMatches))
-			for i, s := range exeMatches {
-				exeMatchesRunes[i] = []rune(s)
-			}
-			totalCands := append(cands, exeMatchesRunes...)
-			if len(totalCands) > 1 {
+			if len(cands) > 1 {
 				consecutiveTabs++
 				if consecutiveTabs == 1 {
 					fmt.Print("\a")
 					ok = true
 				} else if consecutiveTabs == 2 {
-					suggestions := make([]string, len(totalCands))
-					for i, r := range totalCands {
-						suggestions[i] = string(r)
-					}
-					rl.Write([]byte(strings.Join(suggestions, "  ") + "\n"))
-					rl.Refresh()
 					consecutiveTabs = 0
-					ok = true
+					ok = false
 				}
 			} else {
-				if len(totalCands) == 0 {
+				if len(cands) == 0 {
 					fmt.Print("\x07")
 				}
 				ok = false
