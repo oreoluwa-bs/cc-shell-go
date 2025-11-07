@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/chzyer/readline"
+	"github.com/peterh/liner"
 )
 
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
@@ -21,16 +21,6 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"cd":   cd,
 }
 var allExecutables []string // Cache for all unique executable names from PATH
-var consecutiveTabs int
-
-var completer = readline.NewPrefixCompleter(
-	readline.PcItem("echo"),
-	readline.PcItem("exit"),
-	readline.PcItem("type"),
-	readline.PcItem("pwd"),
-	readline.PcItem("cd"),
-	readline.PcItemDynamic(listExecutables),
-)
 
 func listFiles(path string) func(string) []string {
 	return func(line string) []string {
@@ -43,64 +33,29 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
-func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
-
-	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
-		ok = false
-		if key == readline.CharTab {
-			cands, _ := completer.Do(line, pos)
-			if len(cands) > 1 {
-				consecutiveTabs++
-				if consecutiveTabs == 1 {
-					fmt.Print("\a")
-					ok = true
-				} else if consecutiveTabs == 2 {
-					consecutiveTabs = 0
-					ok = false
-				}
-			} else {
-				if len(cands) == 0 {
-					fmt.Print("\x07")
-				}
-				ok = false
-				consecutiveTabs = 0
-			}
-		} else {
-			consecutiveTabs = 0
-		}
-		return line, pos, ok
-	}
-}
-
 func main() {
 	allExecutables = getAllExecutables()
 
-	rl, err := readline.NewEx(
-		&readline.Config{
-			Prompt:          "$ ",
-			AutoComplete:    completer,
-			InterruptPrompt: "^C",
-			EOFPrompt:       "exit",
-		},
-	)
-	if err != nil {
-		panic(err)
-	}
-	defer rl.Close()
-	rl.CaptureExitSignal()
+	line := liner.NewLiner()
+	defer line.Close()
+	line.SetCtrlCAborts(true)
 
-	rl.Config.SetListener(readLineListner(rl))
+	// rl.Config.SetListener(readLineListner(rl))
+	//
+
+	line.SetCompleter(func(line string) (c []string) {
+		for _, n := range allExecutables {
+			if strings.HasPrefix(n, strings.ToLower(line)) {
+				c = append(c, n)
+			}
+		}
+		return
+	})
 
 	for {
-		line, err := rl.Readline()
-		if err == readline.ErrInterrupt {
+		line, err := line.Prompt("$ ")
+		if err != nil {
 			fmt.Println(err.Error())
-			if len(line) == 0 {
-				break
-			} else {
-				continue
-			}
-		} else if err == io.EOF {
 			break
 		}
 
@@ -315,6 +270,7 @@ func listExecutables(line string) []string {
 	}
 	return matches
 }
+
 func parseInput(input string) []string {
 	var result []string
 	var current string
