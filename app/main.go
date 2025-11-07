@@ -21,6 +21,7 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"cd":   cd,
 }
 var allExecutables []string // Cache for all unique executable names from PATH
+var consecutiveTabs int
 
 var completer = readline.NewPrefixCompleter(
 	readline.PcItem("echo"),
@@ -44,10 +45,18 @@ func listFiles(path string) func(string) []string {
 
 func readLineListner(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 	if key == readline.CharTab {
+		consecutiveTabs++
 		cands, _ := completer.Do(line, pos)
 		if len(cands) == 0 {
 			fmt.Print("\x07") // Manually print the bell sound
 		}
+		if consecutiveTabs == 1 {
+			fmt.Print("\a") // Ring the bell on first TAB
+		} else if consecutiveTabs == 2 {
+			consecutiveTabs = 0
+		}
+	} else {
+		consecutiveTabs = 0
 	}
 	return line, pos, false
 }
@@ -292,7 +301,6 @@ func getAllExecutables() []string {
 }
 
 func listExecutables(line string) []string {
-	// Filter cached executables by prefix
 	var matches []string
 	for _, exe := range allExecutables {
 		if strings.HasPrefix(exe, line) {
