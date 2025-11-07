@@ -46,6 +46,7 @@ func listFiles(path string) func(string) []string {
 func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 
 	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+		ok = false
 		if key == readline.CharTab {
 			consecutiveTabs++
 			cands, _ := completer.Do(line, pos)
@@ -55,14 +56,13 @@ func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune)
 			if consecutiveTabs == 1 {
 				fmt.Print("\a") // Ring the bell on first TAB
 			} else if consecutiveTabs == 2 {
-				rl.Refresh()
+				ok = true
 				consecutiveTabs = 0
 			}
 		} else {
-			rl.Refresh()
 			consecutiveTabs = 0
 		}
-		return line, pos, false
+		return line, pos, ok
 	}
 }
 
