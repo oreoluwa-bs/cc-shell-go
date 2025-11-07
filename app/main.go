@@ -48,17 +48,21 @@ func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) 
 	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 		ok = false
 		if key == readline.CharTab {
-			consecutiveTabs++
 			cands, _ := completer.Do(line, pos)
-			if consecutiveTabs == 1 {
-				if len(cands) == 0 {
-					fmt.Print("\x07")
-				} else {
+			if len(cands) == 0 {
+				fmt.Print("\x07")
+			}
+			if len(cands) > 1 {
+				consecutiveTabs++
+				if consecutiveTabs == 1 {
 					fmt.Print("\a")
+					ok = true
+				} else if consecutiveTabs == 2 {
+					ok = false
+					consecutiveTabs = 0
 				}
-				ok = true // Suppress completion on first TAB
-			} else if consecutiveTabs == 2 {
-				ok = false // Allow completion on second TAB
+			} else {
+				ok = false
 				consecutiveTabs = 0
 			}
 		} else {
@@ -90,6 +94,7 @@ func main() {
 	for {
 		line, err := rl.Readline()
 		if err == readline.ErrInterrupt {
+			fmt.Println(err.Error())
 			if len(line) == 0 {
 				break
 			} else {
@@ -98,13 +103,6 @@ func main() {
 		} else if err == io.EOF {
 			break
 		}
-
-		// fmt.Fprint(os.Stdout, "$ ")
-		// command, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		// if err != nil {
-		// 	fmt.Fprintln(os.Stderr, "Error reading input:", err)
-		// 	break
-		// }
 
 		line = strings.TrimSpace(line)
 		if line == "" {
