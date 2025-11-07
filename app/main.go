@@ -68,8 +68,6 @@ func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune)
 		} else {
 			consecutiveTabs = 0
 		}
-
-		// fmt.Println(string(line))
 		return line, pos, ok
 	}
 }
