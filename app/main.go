@@ -43,22 +43,27 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
-func readLineListner(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
-	if key == readline.CharTab {
-		consecutiveTabs++
-		cands, _ := completer.Do(line, pos)
-		if len(cands) == 0 {
-			fmt.Print("\x07") // Manually print the bell sound
-		}
-		if consecutiveTabs == 1 {
-			fmt.Print("\a") // Ring the bell on first TAB
-		} else if consecutiveTabs == 2 {
+func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+
+	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+		if key == readline.CharTab {
+			consecutiveTabs++
+			cands, _ := completer.Do(line, pos)
+			if len(cands) == 0 {
+				fmt.Print("\x07") // Manually print the bell sound
+			}
+			if consecutiveTabs == 1 {
+				fmt.Print("\a") // Ring the bell on first TAB
+			} else if consecutiveTabs == 2 {
+				rl.Refresh()
+				consecutiveTabs = 0
+			}
+		} else {
+			rl.Refresh()
 			consecutiveTabs = 0
 		}
-	} else {
-		consecutiveTabs = 0
+		return line, pos, false
 	}
-	return line, pos, false
 }
 
 func main() {
@@ -70,7 +75,6 @@ func main() {
 			AutoComplete:    completer,
 			InterruptPrompt: "^C",
 			EOFPrompt:       "exit",
-			Listener:        readline.FuncListener(readLineListner),
 		},
 	)
 	if err != nil {
@@ -78,6 +82,8 @@ func main() {
 	}
 	defer rl.Close()
 	rl.CaptureExitSignal()
+
+	rl.Config.SetListener(readLineListner(rl))
 
 	for {
 		line, err := rl.Readline()
