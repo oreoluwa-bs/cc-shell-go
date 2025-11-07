@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/peterh/liner"
+	"github.com/chzyer/readline"
 )
 
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
@@ -21,6 +21,16 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"cd":   cd,
 }
 var allExecutables []string // Cache for all unique executable names from PATH
+var consecutiveTabs int
+
+var completer = readline.NewPrefixCompleter(
+	readline.PcItem("echo"),
+	readline.PcItem("exit"),
+	readline.PcItem("type"),
+	readline.PcItem("pwd"),
+	readline.PcItem("cd"),
+	readline.PcItemDynamic(listExecutables),
+)
 
 func listFiles(path string) func(string) []string {
 	return func(line string) []string {
@@ -33,31 +43,65 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
+func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+		ok = false
+		if key == readline.CharTab {
+			consecutiveTabs++
+			cands, _ := completer.Do(line, pos)
+			if len(cands) == 0 {
+				rl.Write([]byte("\x07")) // Manually print the bell sound
+			}
+			if consecutiveTabs == 1 {
+				rl.Write([]byte("\a")) // Ring the bell on first TAB
+			} else if consecutiveTabs == 2 {
+				ok = true
+				consecutiveTabs = 0
+			}
+		} else {
+			consecutiveTabs = 0
+		}
+		return line, pos, ok
+	}
+}
+
 func main() {
 	allExecutables = getAllExecutables()
 
-	line := liner.NewLiner()
-	defer line.Close()
-	line.SetCtrlCAborts(true)
+	rl, err := readline.NewEx(
+		&readline.Config{
+			Prompt:          "$ ",
+			AutoComplete:    completer,
+			InterruptPrompt: "^C",
+			EOFPrompt:       "exit",
+		},
+	)
+	if err != nil {
+		panic(err)
+	}
+	defer rl.Close()
+	rl.CaptureExitSignal()
 
-	// rl.Config.SetListener(readLineListner(rl))
-	//
-
-	line.SetCompleter(func(line string) (c []string) {
-		for _, n := range allExecutables {
-			if strings.HasPrefix(n, strings.ToLower(line)) {
-				c = append(c, n)
-			}
-		}
-		return
-	})
+	rl.Config.SetListener(readLineListner(rl))
 
 	for {
-		line, err := line.Prompt("$ ")
-		if err != nil {
-			fmt.Println(err.Error())
+		line, err := rl.Readline()
+		if err == readline.ErrInterrupt {
+			if len(line) == 0 {
+				break
+			} else {
+				continue
+			}
+		} else if err == io.EOF {
 			break
 		}
+
+		// fmt.Fprint(os.Stdout, "$ ")
+		// command, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		// if err != nil {
+		// 	fmt.Fprintln(os.Stderr, "Error reading input:", err)
+		// 	break
+		// }
 
 		line = strings.TrimSpace(line)
 		if line == "" {
