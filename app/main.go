@@ -49,19 +49,27 @@ func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) 
 		ok = false
 		if key == readline.CharTab {
 			cands, _ := completer.Do(line, pos)
-			if len(cands) == 0 {
-				fmt.Print("\x07")
-			}
 			if len(cands) > 1 {
 				consecutiveTabs++
 				if consecutiveTabs == 1 {
 					fmt.Print("\a")
 					ok = true
 				} else if consecutiveTabs == 2 {
-					ok = false
+					for i, cand := range cands {
+						if i > 0 {
+							fmt.Print("  ")
+						}
+						fmt.Print(string(cand))
+					}
+					fmt.Println()
+					fmt.Print("$ " + string(line))
 					consecutiveTabs = 0
+					ok = true
 				}
 			} else {
+				if len(cands) == 0 {
+					fmt.Print("\x07")
+				}
 				ok = false
 				consecutiveTabs = 0
 			}
