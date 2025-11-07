@@ -41,6 +41,16 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
+func readLineListner(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+	if key == readline.CharTab {
+		cands, _ := completer.Do(line, pos)
+		if len(cands) == 0 {
+			fmt.Print("\x07") // Manually print the bell sound
+		}
+	}
+	return line, pos, false
+}
+
 func main() {
 	rl, err := readline.NewEx(
 		&readline.Config{
@@ -48,6 +58,7 @@ func main() {
 			AutoComplete:    completer,
 			InterruptPrompt: "^C",
 			EOFPrompt:       "exit",
+			Listener:        readline.FuncListener(readLineListner),
 		},
 	)
 	if err != nil {
