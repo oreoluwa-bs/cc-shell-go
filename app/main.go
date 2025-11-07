@@ -55,13 +55,6 @@ func readLineListner(_ *readline.Instance) func(line []rune, pos int, key rune) 
 					fmt.Print("\a")
 					ok = true
 				} else if consecutiveTabs == 2 {
-					for i, cand := range cands {
-						if i > 0 {
-							fmt.Print("  ")
-						}
-						fmt.Print(string(cand))
-					}
-					fmt.Println()
 					fmt.Print("$ " + string(line))
 					consecutiveTabs = 0
 					ok = true
@@ -89,6 +82,7 @@ func main() {
 			AutoComplete:    completer,
 			InterruptPrompt: "^C",
 			EOFPrompt:       "exit",
+			UniqueEditLine:  true,
 		},
 	)
 	if err != nil {
