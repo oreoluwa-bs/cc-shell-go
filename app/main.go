@@ -20,6 +20,7 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"pwd":  pwd,
 	"cd":   cd,
 }
+var allExecutables []string // Cache for all unique executable names from PATH
 
 var completer = readline.NewPrefixCompleter(
 	readline.PcItem("echo"),
@@ -27,7 +28,7 @@ var completer = readline.NewPrefixCompleter(
 	readline.PcItem("type"),
 	readline.PcItem("pwd"),
 	readline.PcItem("cd"),
-	// readline.PcItemDynamic(listFiles("./")),
+	readline.PcItemDynamic(listExecutables),
 )
 
 func listFiles(path string) func(string) []string {
@@ -52,6 +53,8 @@ func readLineListner(line []rune, pos int, key rune) (newLine []rune, newPos int
 }
 
 func main() {
+	allExecutables = getAllExecutables()
+
 	rl, err := readline.NewEx(
 		&readline.Config{
 			Prompt:          "$ ",
@@ -249,7 +252,7 @@ func getExecutablePath(cmd string) (string, error) {
 
 		mode := info.Mode()
 		// can execute
-		if mode.IsRegular() && mode&0111 != 0 {
+		if mode&0111 != 0 {
 			// File exists and is executable
 			return p, nil
 		}
@@ -258,6 +261,46 @@ func getExecutablePath(cmd string) (string, error) {
 	return "", os.ErrNotExist
 }
 
+func getAllExecutables() []string {
+	dirs := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
+	seen := make(map[string]bool)
+	var names []string
+
+	for _, dir := range dirs {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue // Skip invalid directories
+		}
+
+		for _, f := range files {
+			info, err := f.Info()
+			if err != nil {
+				continue
+			}
+
+			mode := info.Mode()
+			name := info.Name()
+			if mode&0111 != 0 && !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+	}
+
+	return names
+
+}
+
+func listExecutables(line string) []string {
+	// Filter cached executables by prefix
+	var matches []string
+	for _, exe := range allExecutables {
+		if strings.HasPrefix(exe, line) {
+			matches = append(matches, exe)
+		}
+	}
+	return matches
+}
 func parseInput(input string) []string {
 	var result []string
 	var current string
