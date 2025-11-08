@@ -199,7 +199,6 @@ func stype(w, werr io.Writer, args []string) {
 		}
 
 		fmt.Fprintf(w, "%s is a shell builtin\n", arg)
-		return
 	}
 }
 
