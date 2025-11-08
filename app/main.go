@@ -81,7 +81,6 @@ func main() {
 	}
 	defer rl.Close()
 	rl.CaptureExitSignal()
-
 	rl.Config.SetListener(readLineListner(rl))
 
 	for {
@@ -255,9 +254,7 @@ func cd(w, werr io.Writer, args []string) {
 }
 
 func getExecutablePath(cmd string) (string, error) {
-	dirs := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
-
-	for _, dir := range dirs {
+	for dir := range strings.SplitSeq(os.Getenv("PATH"), string(os.PathListSeparator)) {
 		p := filepath.Join(dir, cmd)
 		info, err := os.Stat(p)
 		if err != nil {
@@ -378,13 +375,19 @@ func getRedirections(toks []string) []Redirection {
 func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
 	var output io.Writer
 
-	if tok == ">>" || tok == "1>>" || tok == "2>>" {
+	switch tok {
+	case ">>":
+	case "1>>":
+	case "2>>":
 		ro, err := os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			return nil, err
 		}
 		output = ro
-	} else if tok == ">" || tok == "1>" || tok == "2>" {
+
+	case ">":
+	case "1>":
+	case "2>":
 		ro, err := os.Create(targetFile)
 		if err != nil {
 			return nil, err
