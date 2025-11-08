@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/chzyer/readline"
 )
@@ -21,7 +22,7 @@ var CMDs = map[string]func(out, err io.Writer, input []string){
 	"cd":   cd,
 }
 var allExecutables []string // Cache for all unique executable names from PATH
-var consecutiveTabs int
+var lastTabTime time.Time
 
 var completer = readline.NewPrefixCompleter(
 	readline.PcItem("echo"),
@@ -45,23 +46,94 @@ func listFiles(path string) func(string) []string {
 
 func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
-		ok = false
+		// ok = false
+		// if key == readline.CharTab {
+		// 	consecutiveTabs++
+		// 	cands, _ := completer.Do(line, pos)
+		// 	if len(cands) == 0 {
+		// 		rl.Write([]byte("\x07")) // Manually print the bell sound
+		// 	}
+		// 	if consecutiveTabs == 1 {
+		// 		rl.Write([]byte("\a")) // Ring the bell on first TAB
+		// 	} else if consecutiveTabs == 2 {
+		// 		ok = true
+		// 		consecutiveTabs = 0
+		// 	}
+		// } else {
+		// 	consecutiveTabs = 0
+		// }
+		// return line, pos, ok
+		//
+		//
+
 		if key == readline.CharTab {
-			consecutiveTabs++
-			cands, _ := completer.Do(line, pos)
-			if len(cands) == 0 {
-				rl.Write([]byte("\x07")) // Manually print the bell sound
+			now := time.Now()
+			word := getCurrentWord(line, pos)
+
+			var matches []string
+
+			for _, cmd := range allExecutables {
+				if strings.HasPrefix(cmd, word) {
+					matches = append(matches, cmd)
+				}
 			}
-			if consecutiveTabs == 1 {
-				rl.Write([]byte("\a")) // Ring the bell on first TAB
-			} else if consecutiveTabs == 2 {
-				ok = true
-				consecutiveTabs = 0
+
+			if len(matches) == 0 {
+				fmt.Print("\x07") // bell - no matches
+				lastTabTime = now
+				return line, pos, true
 			}
-		} else {
-			consecutiveTabs = 0
+
+			if len(matches) == 1 {
+				suffix := matches[0][len(word):]
+				// Add trailing space after completion if suffix is empty or cursor is at the end
+				if suffix == "" {
+					suffix = " "
+				} else {
+					// You may want to add a space if the cursor is at the end of the word
+					// but generally adding space after completion is safe
+					suffix += " "
+				}
+				// Insert suffix at cursor position
+				newLine := make([]rune, 0, len(line)+len(suffix))
+				newLine = append(newLine, line[:pos]...)
+				newLine = append(newLine, []rune(suffix)...)
+				newLine = append(newLine, line[pos:]...)
+				newPos := pos + len(suffix)
+				lastTabTime = now
+
+				return newLine, newPos, true
+			}
+
+			lcp := longestCommonPrefix(matches)
+			if len(lcp) > len(word) {
+				suffix := lcp[len(word):]
+				newLine := make([]rune, 0, len(line)+len(suffix))
+				newLine = append(newLine, line[:pos]...)
+				newLine = append(newLine, []rune(suffix)...)
+				newLine = append(newLine, line[pos:]...)
+				newPos := pos + len(suffix)
+				lastTabTime = now
+
+				return newLine, newPos, true
+			}
+			// Multiple matches
+			if now.Sub(lastTabTime) < 500*time.Millisecond {
+				fmt.Print("\n")
+				for _, m := range matches {
+					fmt.Print(m, "  ")
+				}
+				fmt.Print("\n")
+				rl.Refresh()
+			} else {
+				// First tab — bell
+				fmt.Print("\x07")
+			}
+			lastTabTime = now
+			return line, pos, true
 		}
-		return line, pos, ok
+
+		return line, pos, false
 	}
 }
 
@@ -70,8 +142,10 @@ func main() {
 
 	rl, err := readline.NewEx(
 		&readline.Config{
-			Prompt:          "$ ",
-			AutoComplete:    completer,
+			Prompt: "$ ",
+			AutoComplete: readline.PcItemDynamic(func(s string) []string {
+				return nil
+			}),
 			InterruptPrompt: "^C",
 			EOFPrompt:       "exit",
 		},
@@ -395,4 +469,37 @@ func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
 	}
 
 	return output, nil
+}
+
+func getCurrentWord(line []rune, pos int) string {
+	start := pos
+
+	for start > 0 && line[start-1] != ' ' {
+		start--
+	}
+	end := pos
+
+	for end < len(line) && line[end] != ' ' {
+		end++
+	}
+
+	return string(line[start:end])
+}
+
+func longestCommonPrefix(strs []string) string {
+	if len(strs) == 0 {
+		return ""
+	}
+	prefix := strs[0]
+	for _, str := range strs[1:] {
+		i := 0
+		for i < len(prefix) && i < len(str) && prefix[i] == str[i] {
+			i++
+		}
+		prefix = prefix[:i]
+		if prefix == "" {
+			break
+		}
+	}
+	return prefix
 }
