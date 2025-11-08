@@ -429,26 +429,27 @@ func getRedirections(toks []string) []Redirection {
 }
 
 func getRedirectOut(tok string, targetFile string) (io.Writer, error) {
+	dir := filepath.Dir(targetFile)
+	if dir != "." && dir != "/" {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			return nil, fmt.Errorf("no such file or directory: %s", targetFile)
+		}
+	}
+
 	var output io.Writer
+	var err error
 
 	switch tok {
-	case ">>":
-	case "1>>":
-	case "2>>":
-		ro, err := os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-		if err != nil {
-			return nil, err
-		}
-		output = ro
+	case ">>", "1>>", "2>>":
+		output, err = os.OpenFile(targetFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	case ">", "1>", "2>":
+		output, err = os.Create(targetFile)
+	default:
+		return nil, fmt.Errorf("unsupported redirection operator: %s", tok)
+	}
 
-	case ">":
-	case "1>":
-	case "2>":
-		ro, err := os.Create(targetFile)
-		if err != nil {
-			return nil, err
-		}
-		output = ro
+	if err != nil {
+		return nil, err
 	}
 
 	return output, nil
