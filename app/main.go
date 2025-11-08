@@ -159,10 +159,10 @@ func main() {
 		// 	break
 		// }
 
-		// line = strings.TrimSpace(line)
-		// if line == "" {
-		// 	continue
-		// }
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
 		if err = handleCommands(line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
