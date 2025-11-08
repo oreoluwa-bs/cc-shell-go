@@ -44,39 +44,14 @@ func listFiles(path string) func(string) []string {
 	}
 }
 
-func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
+func readLineListner(rl *readline.Instance, executables []string) func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
 	return func(line []rune, pos int, key rune) (newLine []rune, newPos int, ok bool) {
-		// ok = false
-		// if key == readline.CharTab {
-		// 	consecutiveTabs++
-		// 	cands, _ := completer.Do(line, pos)
-		// 	if len(cands) == 0 {
-		// 		rl.Write([]byte("\x07")) // Manually print the bell sound
-		// 	}
-		// 	if consecutiveTabs == 1 {
-		// 		rl.Write([]byte("\a")) // Ring the bell on first TAB
-		// 	} else if consecutiveTabs == 2 {
-		// 		ok = true
-		// 		consecutiveTabs = 0
-		// 	}
-		// } else {
-		// 	consecutiveTabs = 0
-		// }
-		// return line, pos, ok
-		//
-		//
-
 		if key == readline.CharTab {
 			now := time.Now()
 			word := getCurrentWord(line, pos)
 
 			var matches []string
-			var com []string
-
-			com = append(com, BUILTINS...)
-			com = append(com, allExecutables...)
-
-			for _, cmd := range com {
+			for _, cmd := range executables {
 				if strings.HasPrefix(cmd, word) {
 					matches = append(matches, cmd)
 				}
@@ -159,7 +134,11 @@ func main() {
 	}
 	defer rl.Close()
 	rl.CaptureExitSignal()
-	rl.Config.SetListener(readLineListner(rl))
+
+	com := append(slices.Clone(BUILTINS), allExecutables...)
+	slices.Sort(com)
+	com = slices.Compact(com)
+	rl.Config.SetListener(readLineListner(rl, com))
 
 	for {
 		line, err := rl.Readline()
@@ -180,10 +159,10 @@ func main() {
 		// 	break
 		// }
 
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
+		// line = strings.TrimSpace(line)
+		// if line == "" {
+		// 	continue
+		// }
 		if err = handleCommands(line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
