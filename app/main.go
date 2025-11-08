@@ -71,8 +71,12 @@ func readLineListner(rl *readline.Instance) func(line []rune, pos int, key rune)
 			word := getCurrentWord(line, pos)
 
 			var matches []string
+			var com []string
 
-			for _, cmd := range allExecutables {
+			com = append(com, BUILTINS...)
+			com = append(com, allExecutables...)
+
+			for _, cmd := range com {
 				if strings.HasPrefix(cmd, word) {
 					matches = append(matches, cmd)
 				}
