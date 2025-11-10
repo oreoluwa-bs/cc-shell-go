@@ -72,7 +72,7 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 					suffix = " "
 				} else {
 					// You may want to add a space if the cursor is at the end of the word
-					// but generally adding space after completion is safe
+					// but generally adding space after completion is safe //
 					suffix += " "
 				}
 				// Insert suffix at cursor position
