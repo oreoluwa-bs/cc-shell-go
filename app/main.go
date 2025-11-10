@@ -523,6 +523,7 @@ func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) err
 	go func() {
 		defer wg.Done()
 		// fmt.Println("[DEBUG] Right goroutine started")
+		defer pipeReader.Close()
 
 		handleCommands(pipeReader, stdOut, stdErr, right)
 		// fmt.Println("[DEBUG] Right goroutine finished")
