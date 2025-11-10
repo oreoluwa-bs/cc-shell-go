@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chzyer/readline"
@@ -163,18 +165,22 @@ func main() {
 		if line == "" {
 			continue
 		}
-		if err = handleCommands(line); err != nil {
+
+		if err = handleCommands(os.Stdin, os.Stdout, os.Stderr, line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
 	}
 }
 
-func handleCommands(command string) error {
+func handleCommands(writeIn io.Reader, writeOut, writeErr io.Writer, command string) error {
+	if strings.Contains(command, "|") {
+		return handlePipeline(writeIn, writeOut, writeErr, command)
+		// return nil
+	}
+
 	spl := parseInput(command)
 	cmd := spl[0]
 	// fmt.Println(strings.Join(spl, ","))
-	writeOut := io.Writer(os.Stdout)
-	writeErr := io.Writer(os.Stderr)
 
 	redirections := getRedirections(spl)
 
@@ -206,7 +212,7 @@ func handleCommands(command string) error {
 
 	fn, ok := CMDs[cmd]
 	if !ok {
-		path, err := getExecutablePath(cmd)
+		_, err := getExecutablePath(cmd)
 		if err != nil {
 			if os.IsNotExist(err) {
 				return fmt.Errorf("%s: command not found", cmd)
@@ -214,18 +220,7 @@ func handleCommands(command string) error {
 			return err
 		}
 
-		var procAttr os.ProcAttr
-		procAttr.Files = []*os.File{os.Stdin,
-			writeOut.(*os.File), writeErr.(*os.File)}
-
-		a := []string{cmd}
-		a = append(a, args...)
-		proc, err := os.StartProcess(path, a, &procAttr)
-		if err != nil {
-			return err
-		}
-		_, err = proc.Wait()
-		return err
+		return handleExternalCommand(writeIn, writeOut, writeErr, cmd, args)
 	}
 
 	fn(writeOut, writeErr, args)
@@ -486,4 +481,47 @@ func longestCommonPrefix(strs []string) string {
 		}
 	}
 	return prefix
+}
+
+func handleExternalCommand(stdIn io.Reader, stdOut, stdErr io.Writer, command string, args []string) error {
+	cmd := exec.Command(command, args...)
+
+	cmd.Stdin = stdIn
+	cmd.Stdout = stdOut
+	cmd.Stderr = stdErr
+
+	return cmd.Run()
+}
+
+func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) error {
+	parts := strings.SplitN(input, "|", 2)
+	left := strings.TrimSpace(parts[0])
+	right := strings.TrimSpace(parts[1])
+
+	pipeReader, pipeWriter := io.Pipe()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	go func() {
+		defer wg.Done()
+		// fmt.Println("[DEBUG] Left goroutine started")
+
+		defer pipeWriter.Close()
+
+		handleCommands(stdIn, pipeWriter, stdErr, left)
+		// fmt.Println("[DEBUG] Left goroutine finished")
+	}()
+
+	go func() {
+		defer wg.Done()
+		// fmt.Println("[DEBUG] Right goroutine started")
+
+		handleCommands(pipeReader, stdOut, stdErr, right)
+		// fmt.Println("[DEBUG] Right goroutine finished")
+	}()
+
+	wg.Wait()
+
+	return nil
 }
