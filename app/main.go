@@ -72,7 +72,7 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 					suffix = " "
 				} else {
 					// You may want to add a space if the cursor is at the end of the word
-					// but generally adding space after completion is safe //
+					// but generally adding space after completion is safe
 					suffix += " "
 				}
 				// Insert suffix at cursor position
@@ -490,7 +490,14 @@ func handleExternalCommand(stdIn io.Reader, stdOut, stdErr io.Writer, command st
 	cmd.Stdout = stdOut
 	cmd.Stderr = stdErr
 
-	return cmd.Run()
+	err := cmd.Run()
+	if err != nil {
+		if _, ok := err.(*exec.ExitError); ok {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) error {
