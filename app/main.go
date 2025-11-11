@@ -17,6 +17,7 @@ import (
 )
 
 var tmphistory = []string{}
+var lastAppended = 0
 var history_file_path = "./tmp/cc-shell-1"
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
@@ -394,7 +395,7 @@ func history(w, werr io.Writer, args []string) {
 
 		var out bytes.Buffer
 
-		for _, line := range tmphistory {
+		for _, line := range tmphistory[lastAppended:] {
 			if strings.TrimSpace(line) != "" {
 				out.WriteString(line + "\n")
 			}
@@ -408,6 +409,7 @@ func history(w, werr io.Writer, args []string) {
 		}
 
 		file.Write(out.Bytes())
+		lastAppended = len(tmphistory)
 	} else {
 		n, err := strconv.Atoi(args[0])
 		if err != nil {
