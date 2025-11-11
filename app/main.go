@@ -378,6 +378,36 @@ func history(w, werr io.Writer, args []string) {
 			return
 		}
 
+	} else if slices.Contains(args, "-a") {
+		aIdx := slices.Index(args, "-a")
+		if aIdx+1 > len(args) {
+			fmt.Fprint(werr, "missing history file path")
+			return
+		}
+		path := args[aIdx+1]
+
+		dir := filepath.Dir(path)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			fmt.Fprint(werr, err.Error())
+			return
+		}
+
+		var out bytes.Buffer
+
+		for _, line := range tmphistory {
+			if strings.TrimSpace(line) != "" {
+				out.WriteString(line + "\n")
+			}
+		}
+
+		file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		defer file.Close()
+		if err != nil {
+			fmt.Fprint(werr, err.Error())
+			return
+		}
+
+		file.Write(out.Bytes())
 	} else {
 		n, err := strconv.Atoi(args[0])
 		if err != nil {
