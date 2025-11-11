@@ -310,9 +310,23 @@ func cd(w, werr io.Writer, args []string) {
 }
 
 func history(w, werr io.Writer, args []string) {
-	for i, l := range tmphistory {
-		fmt.Fprintf(w, " %d %s \n", i+1, l)
+
+	n, err := strconv.Atoi(args[0])
+	if err != nil {
+		fmt.Fprintf(werr, "history: %s: Invalid argument", args[0])
+		return
 	}
+
+	if n > 0 {
+		for i := len(tmphistory) - n; i < len(tmphistory); i++ {
+			fmt.Fprintf(w, " %d %s \n", i+1, tmphistory[i])
+		}
+	} else {
+		for i, l := range tmphistory {
+			fmt.Fprintf(w, " %d %s \n", i+1, l)
+		}
+	}
+
 }
 
 func getExecutablePath(cmd string) (string, error) {
