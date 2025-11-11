@@ -368,7 +368,7 @@ func history(w, werr io.Writer, args []string) {
 
 		for _, line := range tmphistory {
 			if strings.TrimSpace(line) != "" {
-				out.WriteString(line)
+				out.WriteString(line + "\n")
 			}
 		}
 
