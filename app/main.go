@@ -605,6 +605,11 @@ func getHistoryFile() (*os.File, error) {
 		return tmphistoryFile, nil
 	}
 
+	dir := filepath.Dir(history_file_path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return nil, err
+	}
+
 	file, err := os.OpenFile(history_file_path, os.O_APPEND|os.O_RDWR|os.O_CREATE, 0644)
 	if err != nil {
 		return nil, err
