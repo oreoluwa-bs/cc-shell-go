@@ -15,13 +15,14 @@ import (
 	"github.com/chzyer/readline"
 )
 
-var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd"}
+var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
-	"echo": echo,
-	"exit": exit,
-	"type": stype,
-	"pwd":  pwd,
-	"cd":   cd,
+	"echo":    echo,
+	"exit":    exit,
+	"type":    stype,
+	"pwd":     pwd,
+	"cd":      cd,
+	"history": history,
 }
 var allExecutables []string // Cache for all unique executable names from PATH
 var lastTabTime time.Time
@@ -286,6 +287,25 @@ func pwd(w, werr io.Writer, _ []string) {
 }
 
 func cd(w, werr io.Writer, args []string) {
+	pth := args[0]
+
+	if strings.HasPrefix(pth, "~") {
+		homedir, err := os.UserHomeDir()
+		if err != nil {
+			fmt.Fprintf(werr, err.Error()+"\n")
+			return
+		}
+		pth = strings.Replace(pth, "~", homedir, 1)
+	}
+
+	err := os.Chdir(pth)
+	if err != nil {
+		fmt.Fprintf(werr, "cd: %s: No such file or directory\n", pth)
+		return
+	}
+}
+
+func history(w, werr io.Writer, args []string) {
 	pth := args[0]
 
 	if strings.HasPrefix(pth, "~") {
