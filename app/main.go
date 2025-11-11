@@ -187,14 +187,14 @@ func main() {
 	}
 
 	// write history to file on exit
-	if len(tmphistory) > 0 {
-		dir := filepath.Dir(history_file_path)
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			// ignore or log
-		}
-		data := strings.Join(tmphistory, "\n") + "\n"
-		os.WriteFile(history_file_path, []byte(data), 0644)
-	}
+	// if len(tmphistory) > 0 {
+	// 	dir := filepath.Dir(history_file_path)
+	// 	if err := os.MkdirAll(dir, 0755); err != nil {
+	// 		// ignore or log
+	// 	}
+	// 	data := strings.Join(tmphistory, "\n") + "\n"
+	// 	os.WriteFile(history_file_path, []byte(data), 0644)
+	// }
 }
 
 func handleCommands(writeIn io.Reader, writeOut, writeErr io.Writer, command string) error {
@@ -666,12 +666,14 @@ func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) err
 }
 
 func appendHistoryFile(path string) {
+	dir := filepath.Dir(path)
+	os.MkdirAll(dir, 0755)
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		os.WriteFile(path, []byte{}, 0644)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, err)
 		return
 	}
 
