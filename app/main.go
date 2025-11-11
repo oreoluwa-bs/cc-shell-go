@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -16,7 +17,6 @@ import (
 )
 
 var tmphistory = []string{}
-var tmphistoryFile *os.File
 var history_file_path = "./tmp/cc-shell-1"
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
@@ -125,8 +125,6 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 func main() {
 	allExecutables = getAllExecutables()
 
-	os.Remove(history_file_path)
-
 	rl, err := readline.NewEx(
 		&readline.Config{
 			Prompt: "$ ",
@@ -175,18 +173,21 @@ func main() {
 		}
 
 		// append to history
-		history_file, _ := getHistoryFile()
-		if err = appendHistory(line+"\n", history_file); err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-		}
+		tmphistory = append(tmphistory, line)
 
 		if err = handleCommands(os.Stdin, os.Stdout, os.Stderr, line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
 	}
 
-	if tmphistoryFile != nil {
-		tmphistoryFile.Close()
+	// write history to file on exit
+	if len(tmphistory) > 0 {
+		dir := filepath.Dir(history_file_path)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			// ignore or log
+		}
+		data := strings.Join(tmphistory, "\n") + "\n"
+		os.WriteFile(history_file_path, []byte(data), 0644)
 	}
 }
 
@@ -323,21 +324,13 @@ func cd(w, werr io.Writer, args []string) {
 }
 
 func history(w, werr io.Writer, args []string) {
-	historyFile, _ := getHistoryFile()
-
 	if len(args) < 1 {
-		historyFile.Seek(0, 0)
-		b, err := io.ReadAll(historyFile)
-		if err != nil {
-			fmt.Fprint(werr, err.Error())
-			return
-		}
-		lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-		for i, line := range lines {
+		for i, line := range tmphistory {
 			if strings.TrimSpace(line) != "" {
 				fmt.Fprintf(w, "%d  %s\n", i+1, line)
 			}
 		}
+
 	} else if slices.Contains(args, "-r") {
 		rIdx := slices.Index(args, "-r")
 		if rIdx+1 > len(args) {
@@ -351,32 +344,47 @@ func history(w, werr io.Writer, args []string) {
 			fmt.Fprint(werr, err.Error())
 			return
 		}
+		lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+		for _, line := range lines {
+			if strings.TrimSpace(line) != "" {
+				tmphistory = append(tmphistory, line)
+			}
+		}
+	} else if slices.Contains(args, "-w") {
+		wIdx := slices.Index(args, "-w")
+		if wIdx+1 > len(args) {
+			fmt.Fprint(werr, "missing history file path")
+			return
+		}
+		path := args[wIdx+1]
 
-		_, err = historyFile.Write(data)
+		dir := filepath.Dir(path)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			fmt.Fprint(werr, err.Error())
+			return
+		}
+
+		var out bytes.Buffer
+
+		for i, line := range tmphistory {
+			if strings.TrimSpace(line) != "" {
+				out.WriteString(fmt.Sprintf("%d  %s\n", i+1, line))
+			}
+		}
+
+		err := os.WriteFile(path, out.Bytes(), 0644)
 		if err != nil {
 			fmt.Fprint(werr, err.Error())
 			return
 		}
+
 	} else {
 		n, err := strconv.Atoi(args[0])
 		if err != nil {
 			fmt.Fprintf(werr, "history: %s: Invalid argument", args[0])
 			return
 		}
-		historyFile.Seek(0, 0)
-		b, err := io.ReadAll(historyFile)
-		if err != nil {
-			fmt.Fprint(werr, err.Error())
-			return
-		}
-		lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-		var filtered []string
-		for _, line := range lines {
-			if strings.TrimSpace(line) != "" {
-				filtered = append(filtered, line)
-			}
-		}
-		total := len(filtered)
+		total := len(tmphistory)
 		if total == 0 {
 			return
 		}
@@ -385,7 +393,7 @@ func history(w, werr io.Writer, args []string) {
 			start = total - n
 		}
 		for i := start; i < total; i++ {
-			fmt.Fprintf(w, "%d  %s\n", i+1, filtered[i])
+			fmt.Fprintf(w, "%d  %s\n", i+1, tmphistory[i])
 		}
 	}
 }
@@ -618,28 +626,4 @@ func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) err
 	wg.Wait()
 
 	return nil
-}
-
-func getHistoryFile() (*os.File, error) {
-	if tmphistoryFile != nil {
-		return tmphistoryFile, nil
-	}
-
-	dir := filepath.Dir(history_file_path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return nil, err
-	}
-
-	file, err := os.OpenFile(history_file_path, os.O_APPEND|os.O_RDWR|os.O_CREATE, 0644)
-	if err != nil {
-		return nil, err
-	}
-
-	tmphistoryFile = file
-	return file, nil
-}
-
-func appendHistory(line string, history_file *os.File) error {
-	_, err := history_file.WriteString(line)
-	return err
 }
