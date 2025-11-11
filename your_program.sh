@@ -6,8 +6,6 @@
 #
 # Learn more: https://codecrafters.io/program-interface
 
-rm ./tmp/cc-shell-1
-
 set -e # Exit early if any commands fail
 
 # Copied from .codecrafters/compile.sh
