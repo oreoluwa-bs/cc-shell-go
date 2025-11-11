@@ -17,6 +17,7 @@ import (
 )
 
 var tmphistory = []string{}
+var history_file_path string
 var lastAppended = 0
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
@@ -125,11 +126,12 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 func main() {
 	allExecutables = getAllExecutables()
 
-	history_file_path, ok := os.LookupEnv("HISTFILE")
+	hist, ok := os.LookupEnv("HISTFILE")
 	if !ok {
-		history_file_path = "./tmp/cc-shell-history.txt"
+		hist = "./tmp/cc-shell-history.txt"
 	}
-	appendHistoryFile(history_file_path)
+	appendHistoryFile(hist)
+	history_file_path = hist
 
 	rl, err := readline.NewEx(
 		&readline.Config{
@@ -138,7 +140,7 @@ func main() {
 				return nil
 			}),
 			InterruptPrompt: "^C",
-			EOFPrompt:       "exit",
+			// EOFPrompt:       "exit",
 			// HistoryFile:     history_file_path,
 			// DisableAutoSaveHistory: true,
 		},
@@ -186,15 +188,7 @@ func main() {
 		}
 	}
 
-	// write history to file on exit
-	// if len(tmphistory) > 0 {
-	// 	dir := filepath.Dir(history_file_path)
-	// 	if err := os.MkdirAll(dir, 0755); err != nil {
-	// 		// ignore or log
-	// 	}
-	// 	data := strings.Join(tmphistory, "\n") + "\n"
-	// 	os.WriteFile(history_file_path, []byte(data), 0644)
-	// }
+	writeHistoryFile(history_file_path)
 }
 
 func handleCommands(writeIn io.Reader, writeOut, writeErr io.Writer, command string) error {
@@ -285,6 +279,7 @@ func echo(w, werr io.Writer, args []string) {
 }
 
 func exit(w, werr io.Writer, args []string) {
+	writeHistoryFile(history_file_path)
 	if len(args) == 0 {
 		os.Exit(0)
 		return
@@ -684,4 +679,15 @@ func appendHistoryFile(path string) {
 		}
 	}
 	lastAppended = len(tmphistory)
+}
+
+func writeHistoryFile(path string) {
+	if len(tmphistory) > 0 {
+		dir := filepath.Dir(path)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			// ignore or log
+		}
+		data := strings.Join(tmphistory, "\n") + "\n"
+		os.WriteFile(path, []byte(data), 0644)
+	}
 }
