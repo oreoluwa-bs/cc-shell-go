@@ -15,6 +15,7 @@ import (
 	"github.com/chzyer/readline"
 )
 
+var tmphistory = []string{}
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
 	"echo":    echo,
@@ -167,6 +168,9 @@ func main() {
 			continue
 		}
 
+		// append to history
+		tmphistory = append(tmphistory, line)
+
 		if err = handleCommands(os.Stdin, os.Stdout, os.Stderr, line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
@@ -306,21 +310,8 @@ func cd(w, werr io.Writer, args []string) {
 }
 
 func history(w, werr io.Writer, args []string) {
-	pth := args[0]
-
-	if strings.HasPrefix(pth, "~") {
-		homedir, err := os.UserHomeDir()
-		if err != nil {
-			fmt.Fprintf(werr, err.Error()+"\n")
-			return
-		}
-		pth = strings.Replace(pth, "~", homedir, 1)
-	}
-
-	err := os.Chdir(pth)
-	if err != nil {
-		fmt.Fprintf(werr, "cd: %s: No such file or directory\n", pth)
-		return
+	for i, l := range tmphistory {
+		fmt.Fprintf(w, " %d %s \n", i+1, l)
 	}
 }
 
