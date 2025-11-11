@@ -666,9 +666,13 @@ func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) err
 }
 
 func appendHistoryFile(path string) {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		os.WriteFile(path, []byte{}, 0644)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Println(err)
+		return
 	}
 
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
@@ -677,4 +681,5 @@ func appendHistoryFile(path string) {
 			tmphistory = append(tmphistory, line)
 		}
 	}
+	lastAppended = len(tmphistory)
 }
