@@ -125,6 +125,8 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 func main() {
 	allExecutables = getAllExecutables()
 
+	os.Remove(history_file_path)
+
 	rl, err := readline.NewEx(
 		&readline.Config{
 			Prompt: "$ ",
