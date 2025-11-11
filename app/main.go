@@ -170,12 +170,13 @@ func main() {
 			continue
 		}
 
-		if err = handleCommands(os.Stdin, os.Stdout, os.Stderr, line); err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-		}
 		// append to history
 		history_file, _ := getHistoryFile()
 		if err = appendHistory(line+"\n", history_file); err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+		}
+
+		if err = handleCommands(os.Stdin, os.Stdout, os.Stderr, line); err != nil {
 			fmt.Fprintln(os.Stderr, err.Error())
 		}
 	}
@@ -321,13 +322,18 @@ func history(w, werr io.Writer, args []string) {
 	historyFile, _ := getHistoryFile()
 
 	if len(args) < 1 {
+		historyFile.Seek(0, 0)
 		b, err := io.ReadAll(historyFile)
 		if err != nil {
 			fmt.Fprint(werr, err.Error())
 			return
 		}
-		fmt.Fprint(w, string(b))
-
+		lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+		for i, line := range lines {
+			if strings.TrimSpace(line) != "" {
+				fmt.Fprintf(w, "%d  %s\n", i+1, line)
+			}
+		}
 	} else if slices.Contains(args, "-r") {
 		rIdx := slices.Index(args, "-r")
 		if rIdx+1 > len(args) {
@@ -335,7 +341,18 @@ func history(w, werr io.Writer, args []string) {
 			return
 		}
 		path := args[rIdx+1]
-		setHistoryFile(path)
+
+		data, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprint(werr, err.Error())
+			return
+		}
+
+		_, err = historyFile.Write(data)
+		if err != nil {
+			fmt.Fprint(werr, err.Error())
+			return
+		}
 	} else {
 		n, err := strconv.Atoi(args[0])
 		if err != nil {
@@ -588,21 +605,11 @@ func getHistoryFile() (*os.File, error) {
 		return tmphistoryFile, nil
 	}
 
-	file, err := os.OpenFile(history_file_path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0644)
+	file, err := os.OpenFile(history_file_path, os.O_APPEND|os.O_RDWR|os.O_CREATE, 0644)
 	if err != nil {
 		return nil, err
 	}
 
-	tmphistoryFile = file
-	return file, nil
-}
-
-func setHistoryFile(path string) (*os.File, error) {
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0644)
-	if err != nil {
-		return nil, err
-	}
-	history_file_path = path
 	tmphistoryFile = file
 	return file, nil
 }
