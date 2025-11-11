@@ -17,7 +17,7 @@ import (
 
 var tmphistory = []string{}
 var tmphistoryFile *os.File
-var history_file_path = "./tmp/cc-shell"
+var history_file_path = "./tmp/cc-shell-1"
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
 	"echo":    echo,
