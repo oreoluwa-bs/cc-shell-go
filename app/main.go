@@ -131,10 +131,10 @@ func main() {
 			AutoComplete: readline.PcItemDynamic(func(s string) []string {
 				return nil
 			}),
-			InterruptPrompt:        "^C",
-			EOFPrompt:              "exit",
-			HistoryFile:            history_file_path,
-			DisableAutoSaveHistory: true,
+			InterruptPrompt: "^C",
+			EOFPrompt:       "exit",
+			// HistoryFile:            history_file_path,
+			// DisableAutoSaveHistory: true,
 		},
 	)
 	if err != nil {
