@@ -359,14 +359,30 @@ func history(w, werr io.Writer, args []string) {
 			fmt.Fprintf(werr, "history: %s: Invalid argument", args[0])
 			return
 		}
-		historyFile.Seek(int64(n*-1), io.SeekEnd)
-		b3 := make([]byte, 2)
-		_, err = io.ReadAtLeast(historyFile, b3, 1)
+		historyFile.Seek(0, 0)
+		b, err := io.ReadAll(historyFile)
 		if err != nil {
 			fmt.Fprint(werr, err.Error())
 			return
 		}
-		fmt.Fprint(w, string(b3))
+		lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+		var filtered []string
+		for _, line := range lines {
+			if strings.TrimSpace(line) != "" {
+				filtered = append(filtered, line)
+			}
+		}
+		total := len(filtered)
+		if total == 0 {
+			return
+		}
+		start := 0
+		if n < total {
+			start = total - n
+		}
+		for i := start; i < total; i++ {
+			fmt.Fprintf(w, "%d  %s\n", i+1, filtered[i])
+		}
 	}
 }
 
