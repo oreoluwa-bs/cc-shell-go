@@ -17,7 +17,7 @@ import (
 
 var tmphistory = []string{}
 var tmphistoryFile *os.File
-var history_file_path = "./tmp/cc-shell.hist"
+var history_file_path = "./tmp/cc-shell"
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
 	"echo":    echo,
@@ -131,8 +131,10 @@ func main() {
 			AutoComplete: readline.PcItemDynamic(func(s string) []string {
 				return nil
 			}),
-			InterruptPrompt: "^C",
-			EOFPrompt:       "exit",
+			InterruptPrompt:        "^C",
+			EOFPrompt:              "exit",
+			HistoryFile:            history_file_path,
+			DisableAutoSaveHistory: true,
 		},
 	)
 	if err != nil {
