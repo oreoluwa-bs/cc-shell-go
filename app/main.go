@@ -18,7 +18,6 @@ import (
 
 var tmphistory = []string{}
 var lastAppended = 0
-var history_file_path = "./tmp/cc-shell-1"
 var BUILTINS = []string{"echo", "exit", "type", "pwd", "cd", "history"}
 var CMDs = map[string]func(out, err io.Writer, input []string){
 	"echo":    echo,
@@ -126,6 +125,12 @@ func readLineListner(rl *readline.Instance, executables []string) func(line []ru
 func main() {
 	allExecutables = getAllExecutables()
 
+	history_file_path, ok := os.LookupEnv("HISTFILE")
+	if !ok {
+		history_file_path = "./tmp/cc-shell-history.txt"
+	}
+	appendHistoryFile(history_file_path)
+
 	rl, err := readline.NewEx(
 		&readline.Config{
 			Prompt: "$ ",
@@ -134,7 +139,7 @@ func main() {
 			}),
 			InterruptPrompt: "^C",
 			EOFPrompt:       "exit",
-			// HistoryFile:            history_file_path,
+			// HistoryFile:     history_file_path,
 			// DisableAutoSaveHistory: true,
 		},
 	)
@@ -658,4 +663,18 @@ func handlePipeline(stdIn io.Reader, stdOut, stdErr io.Writer, input string) err
 	wg.Wait()
 
 	return nil
+}
+
+func appendHistoryFile(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Println(err)
+	}
+
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	for _, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			tmphistory = append(tmphistory, line)
+		}
+	}
 }
